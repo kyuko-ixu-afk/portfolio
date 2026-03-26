@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>地歴公民 デジタル・ポートフォリオ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-800">
+  <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200">
+    
+    <!-- ヘッダー -->
+    <div class="bg-indigo-600 p-6 text-white">
+      <h1 class="text-2xl font-bold flex items-center gap-2">
+        <i data-lucide="book-open" class="w-6 h-6"></i>
+        地歴公民 デジタル・ポートフォリオ
+      </h1>
+      <p class="text-indigo-100 mt-2 text-sm">
+        日々の「問い」と「自分の考え」を蓄積し、思考の変容を振り返りましょう。
+      </p>
+    </div>
+
+    <!-- タブナビゲーション -->
+    <div class="flex border-b border-slate-200">
+      <button id="tab-input" onclick="switchTab('input')" class="flex-1 py-3 text-center font-medium transition-colors border-b-2 border-indigo-600 text-indigo-600">
+        新規記録
+      </button>
+      <button id="tab-timeline" onclick="switchTab('timeline')" class="flex-1 py-3 text-center font-medium transition-colors text-slate-500 hover:text-slate-700 bg-slate-50">
+        マイ年表 (記録一覧)
+      </button>
+    </div>
+
+    <!-- コンテンツエリア -->
+    <div class="p-6">
+      
+      <!-- 入力フォーム -->
+      <div id="content-input">
+        <form id="portfolio-form" class="space-y-5">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">授業日</label>
+            <input
+              type="date"
+              id="input-date"
+              class="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">単元名</label>
+            <input
+              type="text"
+              id="input-unit"
+              placeholder="例：基本的人権の尊重"
+              class="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">印象に残ったこと</label>
+            <textarea
+              id="input-impression"
+              rows="6"
+              placeholder="授業で印象に残ったことや、考えたことを記述してください。"
+              class="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-y"
+              required
+            ></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1 flex items-center gap-1">
+              <i data-lucide="image" class="w-4 h-4"></i> 関連画像やURL (任意)
+            </label>
+            <input
+              type="url"
+              id="input-imageUrl"
+              placeholder="https://..."
+              class="w-full p-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+            />
+          </div>
+
+          <div class="pt-4">
+            <button
+              type="submit"
+              class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-md transition-colors flex justify-center items-center gap-2"
+            >
+              <i data-lucide="send" class="w-5 h-5"></i> 記録を保存する
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- タイムライン表示 -->
+      <div id="content-timeline" class="hidden">
+        <div class="mb-6 flex flex-wrap justify-end gap-2">
+          <button
+            onclick="saveToGoogleDrive()"
+            class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 px-4 rounded-md transition-colors flex items-center gap-2"
+          >
+            <i data-lucide="cloud" class="w-4 h-4"></i> Googleドライブに保存
+          </button>
+          <button
+            onclick="handleExportCSV()"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2 px-4 rounded-md transition-colors flex items-center gap-2"
+          >
+            <i data-lucide="download" class="w-4 h-4"></i> 記録をCSVでダウンロード
+          </button>
+        </div>
+        
+        <div id="timeline-container" class="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
+          <!-- タイムラインのコンテンツがここに動的に追加されます -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // アイコンの初期化
+    lucide.createIcons();
+
+    // 初期データ読み込み
+    let entries = [];
+    const savedEntries = localStorage.getItem('digitalPortfolioEntries');
+    
+    if (savedEntries) {
+      try {
+        entries = JSON.parse(savedEntries);
+      } catch (e) {
+        console.error("データの読み込みに失敗しました", e);
+      }
+    } else {
+      // 初期データ
+      entries = [
+        {
+          id: 1,
+          date: '2026-04-10',
+          unit: '現代の民主政治',
+          impression: '選挙に行かないことはどのような影響をもたらすかについて、若い人の投票率が低いと、高齢者向けの政策ばかりが優先されるため、自分たちの将来の負担が増えると感じた。',
+          imageUrl: 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&q=80&w=400',
+        }
+      ];
+      saveToLocalStorage();
+    }
+
+    // 今日の日付を初期セット
+    document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+
+    // LocalStorageへの保存
+    function saveToLocalStorage() {
+      localStorage.setItem('digitalPortfolioEntries', JSON.stringify(entries));
+    }
+
+    // タブの切り替え
+    function switchTab(tabName) {
+      const tabInput = document.getElementById('tab-input');
+      const tabTimeline = document.getElementById('tab-timeline');
+      const contentInput = document.getElementById('content-input');
+      const contentTimeline = document.getElementById('content-timeline');
+
+      if (tabName === 'input') {
+        tabInput.className = "flex-1 py-3 text-center font-medium transition-colors border-b-2 border-indigo-600 text-indigo-600";
+        tabTimeline.className = "flex-1 py-3 text-center font-medium transition-colors text-slate-500 hover:text-slate-700 bg-slate-50";
+        contentInput.classList.remove('hidden');
+        contentTimeline.classList.add('hidden');
+      } else {
+        tabInput.className = "flex-1 py-3 text-center font-medium transition-colors text-slate-500 hover:text-slate-700 bg-slate-50";
+        tabTimeline.className = "flex-1 py-3 text-center font-medium transition-colors border-b-2 border-indigo-600 text-indigo-600";
+        contentInput.classList.add('hidden');
+        contentTimeline.classList.remove('hidden');
+        renderTimeline();
+      }
+    }
+
+    // タイムラインの描画
+    function renderTimeline() {
+      const container = document.getElementById('timeline-container');
+      container.innerHTML = '';
+
+      if (entries.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-slate-500">
+            記録がありません。「新規記録」から入力してください。
+          </div>
+        `;
+        return;
+      }
+
+      // 日付の降順でソート
+      const sortedEntries = [...entries].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      sortedEntries.forEach((entry, index) => {
+        // 画像部分のHTML
+        let imageHtml = '';
+        if (entry.imageUrl) {
+          const safeUrl = entry.imageUrl.replace(/"/g, '&quot;');
+          imageHtml = `
+            <div class="mt-4 pt-3 border-t border-slate-100">
+              <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline break-all mb-2 block">
+                ${safeUrl}
+              </a>
+              <div class="rounded-md overflow-hidden bg-slate-50 border border-slate-200 mt-2">
+                <img src="${safeUrl}" alt="関連資料" class="w-full h-auto max-h-48 object-cover" onerror="this.style.display='none'" />
+              </div>
+            </div>
+          `;
+        }
+
+        // HTML文字列のエスケープ処理
+        const escapeHtml = (unsafe) => {
+          return (unsafe || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        };
+
+        const html = `
+          <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+            <!-- タイムラインのマーカー -->
+            <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-indigo-500 text-white shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+            
+            <!-- カードコンテンツ -->
+            <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-lg border border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow">
+              <div class="mb-3">
+                <time class="text-sm text-slate-500 font-bold bg-slate-100 px-3 py-1 rounded-md">${escapeHtml(entry.date)}</time>
+              </div>
+              <h3 class="text-lg font-bold text-slate-800 mb-2 leading-tight">${escapeHtml(entry.unit)}</h3>
+              <p class="text-slate-800 text-base whitespace-pre-wrap leading-relaxed">${escapeHtml(entry.impression)}</p>
+              ${imageHtml}
+            </div>
+          </div>
+        `;
+        container.insertAdjacentHTML('beforeend', html);
+      });
+
+      // 新しく追加されたアイコンを描画
+      lucide.createIcons();
+    }
+
+    // フォームの送信処理
+    document.getElementById('portfolio-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const dateVal = document.getElementById('input-date').value;
+      const unitVal = document.getElementById('input-unit').value;
+      const impressionVal = document.getElementById('input-impression').value;
+      const imageUrlVal = document.getElementById('input-imageUrl').value;
+
+      if (!unitVal || !impressionVal) return;
+
+      const newEntry = {
+        id: Date.now(),
+        date: dateVal,
+        unit: unitVal,
+        impression: impressionVal,
+        imageUrl: imageUrlVal
+      };
+
+      entries.push(newEntry);
+      saveToLocalStorage();
+
+      // フォームリセット
+      document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('input-unit').value = '';
+      document.getElementById('input-impression').value = '';
+      document.getElementById('input-imageUrl').value = '';
+
+      // タブ切り替え
+      switchTab('timeline');
+    });
+
+    // Googleドライブに保存
+    function saveToGoogleDrive() {
+      // ↓↓↓ ここにGASのウェブアプリURLを貼り付けます ↓↓↓
+      const gasUrl = "https://script.google.com/a/macros/gl.pen-kanagawa.ed.jp/s/AKfycbxGqFO06bMiRLSLOWcO5YlLyR1U5svIU24Vlz5IioaqaOq2m8cmMBxSt2R-u5Uw6iue/exec"; 
+      
+      if (gasUrl === "https://script.google.com/a/macros/gl.pen-kanagawa.ed.jp/s/AKfycbxGqFO06bMiRLSLOWcO5YlLyR1U5svIU24Vlz5IioaqaOq2m8cmMBxSt2R-u5Uw6iue/exec" || gasUrl.trim() === "") {
+        alert("GASのURLが設定されていません。コード内の gasUrl を設定してください。");
+        return;
+      }
+      if (entries.length === 0) {
+        alert("保存する記録がありません。");
+        return;
+      }
+
+      // 隠しフォームを作成してPOST送信（別タブで実行）
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = gasUrl;
+      form.target = "_blank";
+
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "data";
+      input.value = JSON.stringify(entries);
+
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+      document.body.removeChild(form);
+    }
+
+    // CSVエクスポート
+    function handleExportCSV() {
+      if (entries.length === 0) {
+        alert("エクスポートする記録がありません。");
+        return;
+      }
+
+      let csvContent = "授業日,単元名,印象に残ったこと,関連URL\n";
+
+      entries.forEach(entry => {
+        const safeUnit = `"${entry.unit.replace(/"/g, '""')}"`;
+        const safeImpression = `"${entry.impression.replace(/"/g, '""')}"`;
+        const safeUrl = entry.imageUrl ? `"${entry.imageUrl.replace(/"/g, '""')}"` : '""';
+        
+        csvContent += `${entry.date},${safeUnit},${safeImpression},${safeUrl}\n`;
+      });
+
+      const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `ポートフォリオ記録_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
